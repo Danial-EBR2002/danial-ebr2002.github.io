@@ -138,6 +138,7 @@ function createPetalNormalMap() {
   return texture;
 }
 
+const petalBase = 0.18;
 function createPetalGeometry(length, width, seed, layer, count) {
   const rows = 44, columns = 32;
   const positions = [], budPositions = [], colors = [], uvs = [], indices = [];
@@ -171,8 +172,10 @@ function createPetalGeometry(length, width, seed, layer, count) {
       const envelope = Math.pow(Math.sin(Math.PI * longitudinal), 0.72);
       const radius = (0.38 - layer * 0.065) * envelope * (1 - 0.12 * longitudinal);
       const budHeight = (1.72 - layer * 0.085) * longitudinal;
+      // Keep the throat open around the stamens; only the tips meet at the axis.
+      const throat = petalBase * (1 - THREE.MathUtils.smoothstep(longitudinal, 0.48, 1));
       budPositions.push(Math.sin(budAngle) * radius, budHeight,
-        Math.cos(budAngle) * radius - 0.075);
+        Math.cos(budAngle) * radius + throat - petalBase);
       uvs.push(j / columns, i / rows);
       // A deeper base and softly lit edges suggest thin, unevenly pigmented tissue.
       const root = THREE.MathUtils.smoothstep(longitudinal, 0.02, 0.72);
@@ -222,7 +225,7 @@ for (let layer = 0; layer < 4; layer++) {
     const pivot = new THREE.Group();
     const angle = i / count * Math.PI * 2 + layer * 0.53 + (petalVariation(seed, 5) - 0.5) * 0.095;
     pivot.rotation.y = angle;
-    pivot.position.set(Math.sin(angle) * 0.075, layer * 0.085 + (petalVariation(seed, 6) - 0.5) * 0.026, Math.cos(angle) * 0.075);
+    pivot.position.set(Math.sin(angle) * petalBase, layer * 0.085 + (petalVariation(seed, 6) - 0.5) * 0.026, Math.cos(angle) * petalBase);
     const geometry = createPetalGeometry(
       length * (0.95 + petalVariation(seed, 7) * 0.10),
       width * (0.93 + petalVariation(seed, 8) * 0.14), seed, layer, count,
@@ -258,7 +261,14 @@ const stemVertices = stem.geometry.attributes.position;
 const rest = stemVertices.array.slice();
 const leaves = [];
 for (const [height, angle, length] of [[-1.15, 1.6, 1.55], [-0.35, 4.4, 1.3], [-1.85, 3.6, 0.85]]) {
-  const leaf = new THREE.Mesh(botanicalGeometry(length, length * 0.24, true), green);
+  const leaf = new THREE.Group();
+  const blade = new THREE.Mesh(botanicalGeometry(length, length * 0.24, true), green);
+  const stalk = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(), new THREE.Vector3(0, 0.018, 0.105), new THREE.Vector3(0, 0.075, 0.22),
+  ]);
+  const petiole = new THREE.Mesh(new THREE.TubeGeometry(stalk, 12, 0.026, 8), stemMaterial);
+  blade.position.copy(stalk.getPoint(1));
+  leaf.add(petiole, blade);
   // Match each attachment to the actual curve, not a fixed horizontal offset.
   let low = 0, high = 1;
   for (let i = 0; i < 16; i++) {
@@ -267,33 +277,40 @@ for (const [height, angle, length] of [[-1.15, 1.6, 1.55], [-0.35, 4.4, 1.3], [-
   }
   leaf.position.copy(stemCurve.getPoint(high));
   leaves.push({ leaf, anchor: leaf.position.clone(), length });
-  leaf.rotation.set(-0.38, angle, 0.12);
-  leaf.castShadow = true; leaf.receiveShadow = true;
+  leaf.rotation.set(-0.38, angle, 0.12, 'YXZ');
+  blade.castShadow = blade.receiveShadow = petiole.castShadow = true;
   flower.add(leaf);
   const veinCurve = new THREE.CatmullRomCurve3(Array.from({ length: 21 }, (_, i) => {
     const t = i / 20;
     return new THREE.Vector3(0, 0.23 * Math.sin(t * Math.PI) + 0.16 * t + 0.008, t * length);
   }));
   const vein = new THREE.Mesh(new THREE.TubeGeometry(veinCurve, 20, 0.008, 4, false), stemMaterial);
-  leaf.add(vein);
+  blade.add(vein);
 }
 const calyx = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 12), stemMaterial);
-calyx.position.y = 1.12; calyx.scale.y = 0.45; flower.add(calyx);
+calyx.position.y = -0.06; calyx.scale.y = 0.45; head.add(calyx);
+// Every petal layer and the central disk share one continuous receptacle.
+const receptacle = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.30, 32), petalMaterials[3]);
+receptacle.geometry.setAttribute('color', new THREE.Float32BufferAttribute(
+  new Float32Array(receptacle.geometry.attributes.position.count * 3).fill(1), 3));
+receptacle.position.y = 0.13;
+head.add(receptacle);
 const gold = new THREE.MeshStandardMaterial({ color: '#d6a645', roughness: 0.72 });
 const filamentMaterial = new THREE.MeshStandardMaterial({ color: '#eedb9b', roughness: 0.8 });
 const seedCenter = new THREE.Group();
 head.add(seedCenter);
-const center = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 12), gold);
-center.position.y = 0.36; center.scale.y = 0.5; seedCenter.add(center);
-const pollenGeometry = new THREE.SphereGeometry(0.038, 8, 6);
+seedCenter.position.y = 0.28;
+const center = new THREE.Mesh(new THREE.SphereGeometry(0.145, 24, 12), gold);
+center.scale.y = 0.55; seedCenter.add(center);
+const pollenGeometry = new THREE.SphereGeometry(0.029, 8, 6);
 for (let i = 0; i < 67; i++) {
   const angle = i * 2.3999632297;
-  const radius = 0.035 * Math.sqrt(i);
+  const radius = 0.015 * Math.sqrt(i);
   const height = 0.23 + 0.10 * Math.sin(i * 7.7);
   const filament = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, height, 5), filamentMaterial);
-  filament.position.set(Math.cos(angle) * radius, 0.36 + height / 2, Math.sin(angle) * radius);
-  filament.rotation.x = Math.sin(angle) * 0.18;
-  filament.rotation.z = -Math.cos(angle) * 0.18;
+  const axis = new THREE.Vector3(Math.cos(angle) * radius * 2.8, 1, Math.sin(angle) * radius * 2.8).normalize();
+  filament.position.set(Math.cos(angle) * radius, 0.012, Math.sin(angle) * radius).addScaledVector(axis, height / 2);
+  filament.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
   seedCenter.add(filament);
   const pollen = new THREE.Mesh(pollenGeometry, gold);
   pollen.position.set(0, height / 2, 0);
@@ -386,9 +403,8 @@ function poseStem() {
   }
   stemVertices.needsUpdate = true;
   stem.geometry.computeVertexNormals();
-  head.position.x = calyx.position.x = bend;
+  head.position.x = bend;
   head.rotation.z = -0.09 - Math.atan(1.5 * bend / 3.8) - velocity * 0.055;
-  calyx.rotation.z = head.rotation.z;
   for (const { leaf, anchor, length } of leaves) {
     leaf.position.x = anchor.x + displacement(anchor.y);
     leaf.rotation.z = 0.12 - (bend - velocity * length * 0.18) * 0.26;
@@ -418,17 +434,20 @@ function animate(now) {
   }
   state.bloom = reducedMotion.matches ? state.targetBloom : THREE.MathUtils.damp(state.bloom, state.targetBloom, 4.8, delta);
   if (state.playing) advanceBend(delta);
+  let clearance = 1;
   for (const { petal, openAngle, rollAngle, layer } of petals) {
     // The outer whorl opens first, leaving the inner petals protected by a coherent cup.
     const direction = petal.parent.rotation.y;
     const delay = 0.024 * Math.sin(direction * 2 + layer);
     const opening = THREE.MathUtils.smoothstep(state.bloom, 0.03 + layer * 0.07 + delay, 0.78 + layer * 0.06 + delay);
     petal.morphTargetInfluences[0] = 1 - opening;
+    clearance = Math.min(clearance, opening);
     const flex = (1 - layer * 0.22) * (0.055 * opening + 0.085 * velocity * Math.sin(direction));
     petal.rotation.x = (openAngle + flex) * opening;
     petal.rotation.z = rollAngle * opening;
   }
-  seedCenter.scale.setScalar(THREE.MathUtils.lerp(0.15, 1, state.bloom));
+  const spread = THREE.MathUtils.lerp(0.42, 1, THREE.MathUtils.smoothstep(clearance, 0.6, 1));
+  seedCenter.scale.set(spread, 0.65 + 0.35 * clearance, spread);
   controls.update(delta);
   renderer.render(scene, camera);
   state.frames++;
