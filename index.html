@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9ede4">
+  <meta name="description" content="برای نسترن، آرامِ جانم؛ یک گل سه‌بعدی و چند خط از دلی که تمامِ عشقش برای توست.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='.9em' font-size='56'%3E🌸%3C/text%3E%3C/svg%3E">
+  <link rel="preload" href="./vendor/vazirmatn-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+  <title>برای نسترن، آرامِ جانم</title>
+</head>
+<body>
+  <div id="scene" role="img" aria-label="گل سه‌بعدی؛ برای چرخاندن، روی آن بکش و برای نزدیک‌تر شدن از چرخ ماوس یا دو انگشت استفاده کن." tabindex="0"></div>
+  <header>
+    <a class="wordmark" href="./" aria-label="خانهٔ گل نسترن"><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3"><ellipse cx="20" cy="14" rx="5" ry="11"/><ellipse cx="20" cy="14" rx="5" ry="11" transform="rotate(60 20 20)"/><ellipse cx="20" cy="14" rx="5" ry="11" transform="rotate(120 20 20)"/><ellipse cx="20" cy="14" rx="5" ry="11" transform="rotate(180 20 20)"/><ellipse cx="20" cy="14" rx="5" ry="11" transform="rotate(240 20 20)"/><ellipse cx="20" cy="14" rx="5" ry="11" transform="rotate(300 20 20)"/></g></svg><span>برای نسترن<span class="dot">.</span></span></a>
+    <span class="edition">یک هدیهٔ کوچک، با عشقی بزرگ</span>
+    <button id="reset" class="text-button" title="برگرداندن گل و زاویهٔ دید به حالت اول">از نو <span aria-hidden="true">↺</span></button>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <p class="eyebrow"><span></span> به عشقِ همسرِ آینده‌ام</p>
+      <h1 id="title">برای نسترن،<br><em>آرامِ جانم.</em></h1>
+      <p class="description">کاش می‌شد تمامِ دوست‌داشتنم را<br>میان گلبرگ‌های این گل جا داد.</p>
+      <button id="open-letter" class="letter-button" aria-haspopup="dialog">حرفی از دلم <span aria-hidden="true">←</span></button>
+      <p class="gesture"><span aria-hidden="true">↔</span> گل را بچرخان؛ از هر طرف، برای توست.</p>
+    </section>
+    <aside class="specimen" aria-label="تقدیم به تو"><span class="fine-label">یک گل، هزار حرفِ نگفته</span><span class="specimen-name">تمامِ دلم، برای تو</span><span class="specimen-note">برای امروز، فردا و همهٔ روزهای با تو</span></aside>
+    <section class="controls" aria-label="کنترل‌های گل">
+      <div class="bloom-control"><div class="control-heading"><label for="bloom">شکفتنِ گل</label><output id="bloom-value" for="bloom">۱۰۰٪</output></div><input id="bloom" type="range" min="0" max="100" value="100" aria-label="میزان باز شدن گل"><div class="range-labels"><span>غنچه</span><span>شکوفه</span></div></div>
+      <div class="divider"></div>
+      <fieldset class="palette"><legend>رنگِ گلبرگ‌ها</legend><div class="swatches"><button class="swatch selected" data-tone="rose" style="--tone:#d78f9e" aria-label="گلبرگ‌های صورتی" aria-pressed="true"></button><button class="swatch" data-tone="ivory" style="--tone:#eee3c8" aria-label="گلبرگ‌های نباتی" aria-pressed="false"></button><button class="swatch" data-tone="apricot" style="--tone:#e6ad84" aria-label="گلبرگ‌های هلویی" aria-pressed="false"></button><button class="swatch" data-tone="lilac" style="--tone:#b2a0c6" aria-label="گلبرگ‌های یاسی" aria-pressed="false"></button></div></fieldset>
+      <div class="divider"></div>
+      <button id="motion" class="motion-button" aria-pressed="true"><span id="motion-icon" aria-hidden="true">Ⅱ</span><span id="motion-text">توقف</span></button>
+    </section>
+  </main>
+  <footer><span>تو دلیلِ قشنگ‌تر شدنِ فردایی.</span><span class="live"><i></i> گلی که برای تو شکفت</span></footer>
+  <dialog id="love-letter" aria-labelledby="letter-title">
+    <div class="letter-top"><span class="letter-kicker">چند خط از تمامِ دلم</span><form method="dialog"><button class="close-letter" autofocus aria-label="بستن نامه">بستن <span aria-hidden="true">×</span></button></form></div>
+    <article class="letter-content">
+      <span class="letter-flower" aria-hidden="true">✾</span>
+      <h2 id="letter-title">نگران نباش، عشق زندگیم</h2>
+      <p class="salutation">نسترن جانم، من همیشه کنارتم، زیبای من. دانیال مثل کوه پیشته.</p>
+      <p>اگه یه روز دلت گرفت و حوصلهٔ حرف زدن هم نداشتی، فقط بگو «بیا». میام می‌شینم کنارت، دستت رو می‌گیرم و تا هر وقت که بخوای همون‌جا می‌مونم.</p>
+      <blockquote cite="https://ganjoor.net/hafez/ghazal/sh232">
+        بر سرِ آنم که گر ز دست برآید<br>
+        دست به‌کاری زنم که غصّه سرآید
+        <cite>حافظ، غزل ۲۳۲</cite>
+      </blockquote>
+      <p class="signature">با تمام دلم، دانیالِ تو</p>
+    </article>
+  </dialog>
+  <div id="status" role="status" class="status">گلت دارد شکوفا می‌شود…</div>
+  <noscript><div class="status">برای دیدن گلت، جاوااسکریپت مرورگر را فعال کن.</div></noscript>
+  <script type="module">
+    import('./flower.js').catch(() => {
+      const status = document.querySelector('#status');
+      status.hidden = false;
+      if (status.textContent === 'گلت دارد شکوفا می‌شود…') {
+        status.textContent = 'گلت بارگذاری نشد. اتصال اینترنت را بررسی کن و صفحه را دوباره باز کن.';
+      }
+    });
+  </script>
+</body>
+</html>
