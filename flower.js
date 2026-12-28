@@ -254,9 +254,19 @@ const stemCurve = new THREE.CatmullRomCurve3([
 const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 56, 0.047, 10, false), stemMaterial);
 stem.castShadow = true;
 flower.add(stem);
+const stemVertices = stem.geometry.attributes.position;
+const rest = stemVertices.array.slice();
+const leaves = [];
 for (const [height, angle, length] of [[-1.15, 1.6, 1.55], [-0.35, 4.4, 1.3], [-1.85, 3.6, 0.85]]) {
   const leaf = new THREE.Mesh(botanicalGeometry(length, length * 0.24, true), green);
-  leaf.position.set(-0.06, height, 0);
+  // Match each attachment to the actual curve, not a fixed horizontal offset.
+  let low = 0, high = 1;
+  for (let i = 0; i < 16; i++) {
+    const mid = (low + high) / 2;
+    if (stemCurve.getPoint(mid).y < height) low = mid; else high = mid;
+  }
+  leaf.position.copy(stemCurve.getPoint(high));
+  leaves.push({ leaf, anchor: leaf.position.clone(), length });
   leaf.rotation.set(-0.38, angle, 0.12);
   leaf.castShadow = true; leaf.receiveShadow = true;
   flower.add(leaf);
@@ -265,7 +275,7 @@ for (const [height, angle, length] of [[-1.15, 1.6, 1.55], [-0.35, 4.4, 1.3], [-
     return new THREE.Vector3(0, 0.23 * Math.sin(t * Math.PI) + 0.16 * t + 0.008, t * length);
   }));
   const vein = new THREE.Mesh(new THREE.TubeGeometry(veinCurve, 20, 0.008, 4, false), stemMaterial);
-  vein.position.copy(leaf.position); vein.rotation.copy(leaf.rotation); flower.add(vein);
+  leaf.add(vein);
 }
 const calyx = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 12), stemMaterial);
 calyx.position.y = 1.12; calyx.scale.y = 0.45; flower.add(calyx);
@@ -286,8 +296,8 @@ for (let i = 0; i < 67; i++) {
   filament.rotation.z = -Math.cos(angle) * 0.18;
   seedCenter.add(filament);
   const pollen = new THREE.Mesh(pollenGeometry, gold);
-  pollen.position.set(filament.position.x, 0.36 + height, filament.position.z);
-  pollen.scale.set(1, 0.75, 1); seedCenter.add(pollen);
+  pollen.position.set(0, height / 2, 0);
+  pollen.scale.set(1, 0.75, 1); filament.add(pollen);
 }
 // Transparent shadow receiver lets the page color show through, without a horizon.
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.10 }));
@@ -342,6 +352,7 @@ document.querySelectorAll('[data-tone]').forEach(button => button.addEventListen
 document.querySelector('#motion').addEventListener('click', () => { state.playing = !state.playing; syncMotion(); });
 document.querySelector('#reset').addEventListener('click', () => {
   state.targetBloom = 1; slider.value = '100'; document.querySelector('#bloom-value').value = percent.format(1);
+  resetBend();
   state.playing = !reducedMotion.matches; flower.rotation.set(0, 0, 0); setTone('rose'); syncMotion(); resetCamera();
 });
 container.addEventListener('keydown', event => {
@@ -354,24 +365,70 @@ container.addEventListener('keydown', event => {
     camera.position.copy(controls.target).add(offset); controls.update();
   }
 });
-reducedMotion.addEventListener('change', () => { state.playing = !reducedMotion.matches; syncMotion(); });
+let lastMotionPreference = reducedMotion.matches;
 window.addEventListener('resize', resize);
 let lastTime = performance.now();
 let elapsed = 0;
+let bend = 0, velocity = 0;
+function resetBend() {
+  elapsed = bend = velocity = 0;
+  poseStem();
+}
+
+// Cantilever deflection under a tip load: zero displacement and slope at the root.
+function displacement(y) {
+  const t = THREE.MathUtils.clamp((y + 2.6) / 3.8, 0, 1);
+  return bend * t * t * (3 - t) / 2;
+}
+function poseStem() {
+  for (let i = 0; i < rest.length; i += 3) {
+    stemVertices.array[i] = rest[i] + displacement(rest[i + 1]);
+  }
+  stemVertices.needsUpdate = true;
+  stem.geometry.computeVertexNormals();
+  head.position.x = calyx.position.x = bend;
+  head.rotation.z = -0.09 - Math.atan(1.5 * bend / 3.8) - velocity * 0.055;
+  calyx.rotation.z = head.rotation.z;
+  for (const { leaf, anchor, length } of leaves) {
+    leaf.position.x = anchor.x + displacement(anchor.y);
+    leaf.rotation.z = 0.12 - (bend - velocity * length * 0.18) * 0.26;
+    leaf.rotation.x = -0.38 + 0.035 * length * Math.sin(elapsed * 2.1 + anchor.y) * Math.min(elapsed, 1);
+  }
+}
+function advanceBend(delta) {
+  // Short integration steps keep the damped spring stable on slow phones.
+  for (let remaining = delta; remaining > 0; remaining -= 1 / 120) {
+    const dt = Math.min(remaining, 1 / 120);
+    elapsed += dt;
+    const wind = 0.115 * Math.sin(elapsed * 1.24) + 0.038 * Math.sin(elapsed * 2.73);
+    const load = wind * (0.55 + 0.45 * state.bloom) + 0.045 * state.bloom;
+    velocity += (22 * (load - bend) - 5.2 * velocity) * dt;
+    bend += velocity * dt;
+  }
+  poseStem();
+}
 function animate(now) {
   const delta = Math.min((now - lastTime) / 1000, 0.05); lastTime = now;
   if (document.hidden) return;
-  if (state.playing) elapsed += delta;
-  state.bloom = reducedMotion.matches ? state.targetBloom : THREE.MathUtils.damp(state.bloom, state.targetBloom, 7, delta);
+  if (lastMotionPreference !== reducedMotion.matches) {
+    lastMotionPreference = reducedMotion.matches;
+    state.playing = !lastMotionPreference;
+    resetBend();
+    syncMotion();
+  }
+  state.bloom = reducedMotion.matches ? state.targetBloom : THREE.MathUtils.damp(state.bloom, state.targetBloom, 4.8, delta);
+  if (state.playing) advanceBend(delta);
   for (const { petal, openAngle, rollAngle, layer } of petals) {
     // The outer whorl opens first, leaving the inner petals protected by a coherent cup.
-    const opening = THREE.MathUtils.smoothstep(state.bloom, 0.03 + layer * 0.07, 0.78 + layer * 0.06);
+    const direction = petal.parent.rotation.y;
+    const delay = 0.024 * Math.sin(direction * 2 + layer);
+    const opening = THREE.MathUtils.smoothstep(state.bloom, 0.03 + layer * 0.07 + delay, 0.78 + layer * 0.06 + delay);
     petal.morphTargetInfluences[0] = 1 - opening;
-    petal.rotation.x = openAngle * opening;
+    const flex = (1 - layer * 0.22) * (0.055 * opening + 0.085 * velocity * Math.sin(direction));
+    petal.rotation.x = (openAngle + flex) * opening;
     petal.rotation.z = rollAngle * opening;
   }
   seedCenter.scale.setScalar(THREE.MathUtils.lerp(0.15, 1, state.bloom));
-  flower.rotation.z = Math.sin(elapsed * 0.5) * 0.015;
   controls.update(delta);
   renderer.render(scene, camera);
   state.frames++;
@@ -386,6 +443,7 @@ window.flowerDiagnostics = () => ({
   triangles: renderer.info.render.triangles, camera: camera.position.toArray(),
   distance: camera.position.distanceTo(controls.target),
   petalAngle: petals[0].petal.rotation.x,
+  tipOffset: head.position.x, rootOffset: displacement(-2.6),
   petalClosure: petals[0].petal.morphTargetInfluences[0],
   petalSurfaces: { ...petalSurfaceSummary, veinMapSize: [...petalSurfaceSummary.veinMapSize], sizes: petalSurfaceSummary.sizes.map(size => [...size]) },
 });
